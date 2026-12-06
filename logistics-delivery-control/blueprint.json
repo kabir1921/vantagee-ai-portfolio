@@ -1,0 +1,1262 @@
+{
+  "name": "Logistics Delivery Control | Portfolio template",
+  "flow": [
+    {
+      "id": 1,
+      "module": "util:SetVariable2",
+      "version": 1,
+      "mapper": {
+        "name": "cycle_time",
+        "value": "{{now}}"
+      },
+      "metadata": {
+        "designer": {
+          "x": 0,
+          "y": 600,
+          "name": "Start logistics control"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "module": "google-sheets:makeAPICall",
+      "version": 2,
+      "parameters": {},
+      "mapper": {
+        "url": "",
+        "method": "GET"
+      },
+      "metadata": {
+        "designer": {
+          "x": 300,
+          "y": 600,
+          "name": "Read master switch"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "module": "google-sheets:filterRows",
+      "version": 2,
+      "parameters": {},
+      "filter": {
+        "name": "Find READY shipments",
+        "conditions": [
+          [
+            {
+              "a": "{{get(2.body.values; \"1.1\")}}",
+              "b": "ON",
+              "o": "text:equal"
+            }
+          ]
+        ]
+      },
+      "mapper": {
+        "from": "drive",
+        "limit": 100,
+        "filter": [
+          [
+            {
+              "a": "AB",
+              "b": "READY",
+              "o": "text:equal"
+            }
+          ]
+        ],
+        "sheetId": "Shipments",
+        "spreadsheetId": "REPLACE_WITH_TEST_RESOURCE_ID",
+        "tableFirstRow": "A1:AI1",
+        "includesHeaders": true,
+        "valueRenderOption": "UNFORMATTED_VALUE",
+        "dateTimeRenderOption": "FORMATTED_STRING"
+      },
+      "metadata": {
+        "designer": {
+          "x": 600,
+          "y": 600,
+          "name": "Find READY shipments"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "module": "google-sheets:makeAPICall",
+      "version": 2,
+      "parameters": {},
+      "filter": {
+        "name": "Recheck shipment",
+        "conditions": [
+          [
+            {
+              "a": "{{4.__ROW_NUMBER__}}",
+              "o": "exist"
+            }
+          ]
+        ]
+      },
+      "mapper": {
+        "url": "",
+        "method": "GET"
+      },
+      "metadata": {
+        "designer": {
+          "x": 900,
+          "y": 600,
+          "name": "Recheck shipment"
+        }
+      }
+    },
+    {
+      "id": 29,
+      "module": "google-sheets:makeAPICall",
+      "version": 2,
+      "parameters": {},
+      "mapper": {
+        "url": "",
+        "method": "GET"
+      },
+      "metadata": {
+        "designer": {
+          "x": 1200,
+          "y": 600,
+          "name": "Read literal verification"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "module": "json:TransformToJSON",
+      "version": 1,
+      "filter": {
+        "name": "Reserve unchanged eligible action",
+        "conditions": [
+          [
+            {
+              "a": "{{get(5.body.values; \"1.28\")}}",
+              "b": "READY",
+              "o": "text:equal"
+            },
+            {
+              "a": "{{get(5.body.values; \"1.25\")}}",
+              "b": "{{4.`24`}}",
+              "o": "text:equal"
+            },
+            {
+              "a": "{{get(5.body.values; \"1.27\")}}",
+              "b": "{{4.`26`}}",
+              "o": "text:equal"
+            }
+          ]
+        ]
+      },
+      "mapper": {
+        "object": {
+          "data": [
+            {
+              "range": "Shipments!T{{4.__ROW_NUMBER__}}:U{{4.__ROW_NUMBER__}}",
+              "values": [
+                [
+                  "Pending",
+                  "{{4.`26`}}"
+                ]
+              ]
+            }
+          ],
+          "valueInputOption": "RAW"
+        }
+      },
+      "metadata": {
+        "designer": {
+          "x": 1500,
+          "y": 600,
+          "name": "Reserve unchanged eligible action"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "module": "google-sheets:makeAPICall",
+      "version": 2,
+      "parameters": {},
+      "mapper": {
+        "url": "",
+        "body": "{{6.json}}",
+        "method": "POST"
+      },
+      "metadata": {
+        "designer": {
+          "x": 1800,
+          "y": 600,
+          "name": "Write Pending reservation"
+        }
+      }
+    },
+    {
+      "id": 8,
+      "module": "builtin:BasicRouter",
+      "version": 1,
+      "mapper": null,
+      "metadata": {
+        "designer": {
+          "x": 2100,
+          "y": 600,
+          "name": "Logistics actions"
+        }
+      },
+      "routes": [
+        {
+          "flow": [
+            {
+              "id": 40,
+              "module": "google-sheets:makeAPICall",
+              "version": 2,
+              "parameters": {},
+              "filter": {
+                "name": "Dispatch acknowledgement",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{get(5.body.values; \"1.26\")}}",
+                      "b": "ACK",
+                      "o": "text:equal"
+                    }
+                  ]
+                ]
+              },
+              "mapper": {
+                "url": "",
+                "method": "GET"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 2400,
+                  "y": 0,
+                  "name": "Dispatch acknowledgement"
+                }
+              }
+            },
+            {
+              "id": 41,
+              "module": "google-email:sendAnEmail",
+              "version": 4,
+              "parameters": {},
+              "filter": {
+                "name": "Send ACK to demo inbox",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{get(40.body.values; \"1.1\")}}",
+                      "b": "ON",
+                      "o": "text:equal"
+                    }
+                  ]
+                ]
+              },
+              "mapper": {
+                "to": [
+                  "portfolio-demo@example.invalid"
+                ],
+                "content": "{{get(5.body.values; \"1.30\")}}",
+                "subject": "{{get(5.body.values; \"1.29\")}}",
+                "bodyType": "rawHtml"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 2700,
+                  "y": 0,
+                  "name": "Send ACK to demo inbox"
+                }
+              }
+            },
+            {
+              "id": 42,
+              "module": "json:TransformToJSON",
+              "version": 1,
+              "mapper": {
+                "object": {
+                  "data": [
+                    {
+                      "range": "Shipments!O{{4.__ROW_NUMBER__}}",
+                      "values": [
+                        [
+                          "{{4.`26`}}"
+                        ]
+                      ]
+                    },
+                    {
+                      "range": "Shipments!T{{4.__ROW_NUMBER__}}:W{{4.__ROW_NUMBER__}}",
+                      "values": [
+                        [
+                          "Ready",
+                          "{{4.`26`}}",
+                          "{{formatDate(now; \"YYYY-MM-DDTHH:mm:ssZ\"; \"UTC\")}}",
+                          "{{41.id}}"
+                        ]
+                      ]
+                    }
+                  ],
+                  "valueInputOption": "RAW"
+                }
+              },
+              "metadata": {
+                "designer": {
+                  "x": 3000,
+                  "y": 0,
+                  "name": "Prepare success update"
+                }
+              }
+            },
+            {
+              "id": 43,
+              "module": "google-sheets:makeAPICall",
+              "version": 2,
+              "parameters": {},
+              "mapper": {
+                "url": "",
+                "body": "{{42.json}}",
+                "method": "POST"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 3300,
+                  "y": 0,
+                  "name": "Commit sent message"
+                }
+              }
+            },
+            {
+              "id": 44,
+              "module": "json:TransformToJSON",
+              "version": 1,
+              "mapper": {
+                "object": {
+                  "values": [
+                    [
+                      "{{formatDate(now; \"YYYY-MM-DDTHH:mm:ssZ\"; \"UTC\")}}",
+                      "{{4.`0`}}",
+                      "{{4.`2`}}",
+                      "ACK",
+                      "{{4.`26`}}",
+                      "{{41.id}}",
+                      "portfolio-demo@example.invalid",
+                      "Fictional demo notice delivered"
+                    ]
+                  ]
+                }
+              },
+              "metadata": {
+                "designer": {
+                  "x": 3600,
+                  "y": 0,
+                  "name": "Prepare audit row"
+                }
+              }
+            },
+            {
+              "id": 45,
+              "module": "google-sheets:makeAPICall",
+              "version": 2,
+              "parameters": {},
+              "mapper": {
+                "url": "",
+                "body": "{{44.json}}",
+                "method": "POST"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 3900,
+                  "y": 0,
+                  "name": "Append action log"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 50,
+              "module": "google-sheets:makeAPICall",
+              "version": 2,
+              "parameters": {},
+              "filter": {
+                "name": "Overdue delivery",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{get(5.body.values; \"1.26\")}}",
+                      "b": "OVERDUE",
+                      "o": "text:equal"
+                    }
+                  ]
+                ]
+              },
+              "mapper": {
+                "url": "",
+                "method": "GET"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 2400,
+                  "y": 300,
+                  "name": "Overdue delivery"
+                }
+              }
+            },
+            {
+              "id": 51,
+              "module": "google-email:sendAnEmail",
+              "version": 4,
+              "parameters": {},
+              "filter": {
+                "name": "Send OVERDUE to demo inbox",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{get(50.body.values; \"1.1\")}}",
+                      "b": "ON",
+                      "o": "text:equal"
+                    }
+                  ]
+                ]
+              },
+              "mapper": {
+                "to": [
+                  "portfolio-demo@example.invalid"
+                ],
+                "content": "{{get(5.body.values; \"1.30\")}}",
+                "subject": "{{get(5.body.values; \"1.29\")}}",
+                "bodyType": "rawHtml"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 2700,
+                  "y": 300,
+                  "name": "Send OVERDUE to demo inbox"
+                }
+              }
+            },
+            {
+              "id": 52,
+              "module": "json:TransformToJSON",
+              "version": 1,
+              "mapper": {
+                "object": {
+                  "data": [
+                    {
+                      "range": "Shipments!P{{4.__ROW_NUMBER__}}",
+                      "values": [
+                        [
+                          "{{4.`26`}}"
+                        ]
+                      ]
+                    },
+                    {
+                      "range": "Shipments!T{{4.__ROW_NUMBER__}}:W{{4.__ROW_NUMBER__}}",
+                      "values": [
+                        [
+                          "Ready",
+                          "{{4.`26`}}",
+                          "{{formatDate(now; \"YYYY-MM-DDTHH:mm:ssZ\"; \"UTC\")}}",
+                          "{{51.id}}"
+                        ]
+                      ]
+                    }
+                  ],
+                  "valueInputOption": "RAW"
+                }
+              },
+              "metadata": {
+                "designer": {
+                  "x": 3000,
+                  "y": 300,
+                  "name": "Prepare success update"
+                }
+              }
+            },
+            {
+              "id": 53,
+              "module": "google-sheets:makeAPICall",
+              "version": 2,
+              "parameters": {},
+              "mapper": {
+                "url": "",
+                "body": "{{52.json}}",
+                "method": "POST"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 3300,
+                  "y": 300,
+                  "name": "Commit sent message"
+                }
+              }
+            },
+            {
+              "id": 54,
+              "module": "json:TransformToJSON",
+              "version": 1,
+              "mapper": {
+                "object": {
+                  "values": [
+                    [
+                      "{{formatDate(now; \"YYYY-MM-DDTHH:mm:ssZ\"; \"UTC\")}}",
+                      "{{4.`0`}}",
+                      "{{4.`2`}}",
+                      "OVERDUE",
+                      "{{4.`26`}}",
+                      "{{51.id}}",
+                      "portfolio-demo@example.invalid",
+                      "Fictional demo notice delivered"
+                    ]
+                  ]
+                }
+              },
+              "metadata": {
+                "designer": {
+                  "x": 3600,
+                  "y": 300,
+                  "name": "Prepare audit row"
+                }
+              }
+            },
+            {
+              "id": 55,
+              "module": "google-sheets:makeAPICall",
+              "version": 2,
+              "parameters": {},
+              "mapper": {
+                "url": "",
+                "body": "{{54.json}}",
+                "method": "POST"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 3900,
+                  "y": 300,
+                  "name": "Append action log"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 60,
+              "module": "google-sheets:makeAPICall",
+              "version": 2,
+              "parameters": {},
+              "filter": {
+                "name": "Delivery exception",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{get(5.body.values; \"1.26\")}}",
+                      "b": "EXCEPTION",
+                      "o": "text:equal"
+                    }
+                  ]
+                ]
+              },
+              "mapper": {
+                "url": "",
+                "method": "GET"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 2400,
+                  "y": 600,
+                  "name": "Delivery exception"
+                }
+              }
+            },
+            {
+              "id": 61,
+              "module": "google-email:sendAnEmail",
+              "version": 4,
+              "parameters": {},
+              "filter": {
+                "name": "Send EXCEPTION to demo inbox",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{get(60.body.values; \"1.1\")}}",
+                      "b": "ON",
+                      "o": "text:equal"
+                    }
+                  ]
+                ]
+              },
+              "mapper": {
+                "to": [
+                  "portfolio-demo@example.invalid"
+                ],
+                "content": "{{get(5.body.values; \"1.30\")}}",
+                "subject": "{{get(5.body.values; \"1.29\")}}",
+                "bodyType": "rawHtml"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 2700,
+                  "y": 600,
+                  "name": "Send EXCEPTION to demo inbox"
+                }
+              }
+            },
+            {
+              "id": 62,
+              "module": "json:TransformToJSON",
+              "version": 1,
+              "mapper": {
+                "object": {
+                  "data": [
+                    {
+                      "range": "Shipments!Q{{4.__ROW_NUMBER__}}",
+                      "values": [
+                        [
+                          "{{4.`26`}}"
+                        ]
+                      ]
+                    },
+                    {
+                      "range": "Shipments!T{{4.__ROW_NUMBER__}}:W{{4.__ROW_NUMBER__}}",
+                      "values": [
+                        [
+                          "Ready",
+                          "{{4.`26`}}",
+                          "{{formatDate(now; \"YYYY-MM-DDTHH:mm:ssZ\"; \"UTC\")}}",
+                          "{{61.id}}"
+                        ]
+                      ]
+                    }
+                  ],
+                  "valueInputOption": "RAW"
+                }
+              },
+              "metadata": {
+                "designer": {
+                  "x": 3000,
+                  "y": 600,
+                  "name": "Prepare success update"
+                }
+              }
+            },
+            {
+              "id": 63,
+              "module": "google-sheets:makeAPICall",
+              "version": 2,
+              "parameters": {},
+              "mapper": {
+                "url": "",
+                "body": "{{62.json}}",
+                "method": "POST"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 3300,
+                  "y": 600,
+                  "name": "Commit sent message"
+                }
+              }
+            },
+            {
+              "id": 64,
+              "module": "json:TransformToJSON",
+              "version": 1,
+              "mapper": {
+                "object": {
+                  "values": [
+                    [
+                      "{{formatDate(now; \"YYYY-MM-DDTHH:mm:ssZ\"; \"UTC\")}}",
+                      "{{4.`0`}}",
+                      "{{4.`2`}}",
+                      "EXCEPTION",
+                      "{{4.`26`}}",
+                      "{{61.id}}",
+                      "portfolio-demo@example.invalid",
+                      "Fictional demo notice delivered"
+                    ]
+                  ]
+                }
+              },
+              "metadata": {
+                "designer": {
+                  "x": 3600,
+                  "y": 600,
+                  "name": "Prepare audit row"
+                }
+              }
+            },
+            {
+              "id": 65,
+              "module": "google-sheets:makeAPICall",
+              "version": 2,
+              "parameters": {},
+              "mapper": {
+                "url": "",
+                "body": "{{64.json}}",
+                "method": "POST"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 3900,
+                  "y": 600,
+                  "name": "Append action log"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 70,
+              "module": "google-sheets:makeAPICall",
+              "version": 2,
+              "parameters": {},
+              "filter": {
+                "name": "Data and evidence review",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{get(5.body.values; \"1.26\")}}",
+                      "b": "REVIEW",
+                      "o": "text:equal"
+                    }
+                  ]
+                ]
+              },
+              "mapper": {
+                "url": "",
+                "method": "GET"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 2400,
+                  "y": 900,
+                  "name": "Data and evidence review"
+                }
+              }
+            },
+            {
+              "id": 71,
+              "module": "google-email:sendAnEmail",
+              "version": 4,
+              "parameters": {},
+              "filter": {
+                "name": "Send REVIEW to demo inbox",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{get(70.body.values; \"1.1\")}}",
+                      "b": "ON",
+                      "o": "text:equal"
+                    }
+                  ]
+                ]
+              },
+              "mapper": {
+                "to": [
+                  "portfolio-demo@example.invalid"
+                ],
+                "content": "{{get(5.body.values; \"1.30\")}}",
+                "subject": "{{get(5.body.values; \"1.29\")}}",
+                "bodyType": "rawHtml"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 2700,
+                  "y": 900,
+                  "name": "Send REVIEW to demo inbox"
+                }
+              }
+            },
+            {
+              "id": 72,
+              "module": "json:TransformToJSON",
+              "version": 1,
+              "mapper": {
+                "object": {
+                  "data": [
+                    {
+                      "range": "Shipments!Q{{4.__ROW_NUMBER__}}",
+                      "values": [
+                        [
+                          "{{4.`26`}}"
+                        ]
+                      ]
+                    },
+                    {
+                      "range": "Shipments!T{{4.__ROW_NUMBER__}}:W{{4.__ROW_NUMBER__}}",
+                      "values": [
+                        [
+                          "Ready",
+                          "{{4.`26`}}",
+                          "{{formatDate(now; \"YYYY-MM-DDTHH:mm:ssZ\"; \"UTC\")}}",
+                          "{{71.id}}"
+                        ]
+                      ]
+                    }
+                  ],
+                  "valueInputOption": "RAW"
+                }
+              },
+              "metadata": {
+                "designer": {
+                  "x": 3000,
+                  "y": 900,
+                  "name": "Prepare success update"
+                }
+              }
+            },
+            {
+              "id": 73,
+              "module": "google-sheets:makeAPICall",
+              "version": 2,
+              "parameters": {},
+              "mapper": {
+                "url": "",
+                "body": "{{72.json}}",
+                "method": "POST"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 3300,
+                  "y": 900,
+                  "name": "Commit sent message"
+                }
+              }
+            },
+            {
+              "id": 74,
+              "module": "json:TransformToJSON",
+              "version": 1,
+              "mapper": {
+                "object": {
+                  "values": [
+                    [
+                      "{{formatDate(now; \"YYYY-MM-DDTHH:mm:ssZ\"; \"UTC\")}}",
+                      "{{4.`0`}}",
+                      "{{4.`2`}}",
+                      "REVIEW",
+                      "{{4.`26`}}",
+                      "{{71.id}}",
+                      "portfolio-demo@example.invalid",
+                      "Fictional demo notice delivered"
+                    ]
+                  ]
+                }
+              },
+              "metadata": {
+                "designer": {
+                  "x": 3600,
+                  "y": 900,
+                  "name": "Prepare audit row"
+                }
+              }
+            },
+            {
+              "id": 75,
+              "module": "google-sheets:makeAPICall",
+              "version": 2,
+              "parameters": {},
+              "mapper": {
+                "url": "",
+                "body": "{{74.json}}",
+                "method": "POST"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 3900,
+                  "y": 900,
+                  "name": "Append action log"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 80,
+              "module": "google-sheets:makeAPICall",
+              "version": 2,
+              "parameters": {},
+              "filter": {
+                "name": "Collect delivery proof",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{get(5.body.values; \"1.26\")}}",
+                      "b": "POD",
+                      "o": "text:equal"
+                    }
+                  ]
+                ]
+              },
+              "mapper": {
+                "url": "",
+                "method": "GET"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 2400,
+                  "y": 1200,
+                  "name": "Collect delivery proof"
+                }
+              }
+            },
+            {
+              "id": 81,
+              "module": "google-email:sendAnEmail",
+              "version": 4,
+              "parameters": {},
+              "filter": {
+                "name": "Send POD to demo inbox",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{get(80.body.values; \"1.1\")}}",
+                      "b": "ON",
+                      "o": "text:equal"
+                    }
+                  ]
+                ]
+              },
+              "mapper": {
+                "to": [
+                  "portfolio-demo@example.invalid"
+                ],
+                "content": "{{get(5.body.values; \"1.30\")}}",
+                "subject": "{{get(5.body.values; \"1.29\")}}",
+                "bodyType": "rawHtml"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 2700,
+                  "y": 1200,
+                  "name": "Send POD to demo inbox"
+                }
+              }
+            },
+            {
+              "id": 82,
+              "module": "json:TransformToJSON",
+              "version": 1,
+              "mapper": {
+                "object": {
+                  "data": [
+                    {
+                      "range": "Shipments!R{{4.__ROW_NUMBER__}}",
+                      "values": [
+                        [
+                          "{{4.`26`}}"
+                        ]
+                      ]
+                    },
+                    {
+                      "range": "Shipments!T{{4.__ROW_NUMBER__}}:W{{4.__ROW_NUMBER__}}",
+                      "values": [
+                        [
+                          "Ready",
+                          "{{4.`26`}}",
+                          "{{formatDate(now; \"YYYY-MM-DDTHH:mm:ssZ\"; \"UTC\")}}",
+                          "{{81.id}}"
+                        ]
+                      ]
+                    }
+                  ],
+                  "valueInputOption": "RAW"
+                }
+              },
+              "metadata": {
+                "designer": {
+                  "x": 3000,
+                  "y": 1200,
+                  "name": "Prepare success update"
+                }
+              }
+            },
+            {
+              "id": 83,
+              "module": "google-sheets:makeAPICall",
+              "version": 2,
+              "parameters": {},
+              "mapper": {
+                "url": "",
+                "body": "{{82.json}}",
+                "method": "POST"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 3300,
+                  "y": 1200,
+                  "name": "Commit sent message"
+                }
+              }
+            },
+            {
+              "id": 84,
+              "module": "json:TransformToJSON",
+              "version": 1,
+              "mapper": {
+                "object": {
+                  "values": [
+                    [
+                      "{{formatDate(now; \"YYYY-MM-DDTHH:mm:ssZ\"; \"UTC\")}}",
+                      "{{4.`0`}}",
+                      "{{4.`2`}}",
+                      "POD",
+                      "{{4.`26`}}",
+                      "{{81.id}}",
+                      "portfolio-demo@example.invalid",
+                      "Fictional demo notice delivered"
+                    ]
+                  ]
+                }
+              },
+              "metadata": {
+                "designer": {
+                  "x": 3600,
+                  "y": 1200,
+                  "name": "Prepare audit row"
+                }
+              }
+            },
+            {
+              "id": 85,
+              "module": "google-sheets:makeAPICall",
+              "version": 2,
+              "parameters": {},
+              "mapper": {
+                "url": "",
+                "body": "{{84.json}}",
+                "method": "POST"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 3900,
+                  "y": 1200,
+                  "name": "Append action log"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 90,
+              "module": "google-sheets:makeAPICall",
+              "version": 2,
+              "parameters": {},
+              "filter": {
+                "name": "Verified delivery closure",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{get(5.body.values; \"1.26\")}}",
+                      "b": "CLOSE",
+                      "o": "text:equal"
+                    }
+                  ]
+                ]
+              },
+              "mapper": {
+                "url": "",
+                "method": "GET"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 2400,
+                  "y": 1500,
+                  "name": "Verified delivery closure"
+                }
+              }
+            },
+            {
+              "id": 91,
+              "module": "google-email:sendAnEmail",
+              "version": 4,
+              "parameters": {},
+              "filter": {
+                "name": "Send CLOSE to demo inbox",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{get(90.body.values; \"1.1\")}}",
+                      "b": "ON",
+                      "o": "text:equal"
+                    },
+                    {
+                      "a": "{{get(5.body.values; \"1.8\")}}",
+                      "b": "Delivered",
+                      "o": "text:equal"
+                    },
+                    {
+                      "a": "{{get(5.body.values; \"1.24\")}}",
+                      "b": "OK",
+                      "o": "text:equal"
+                    },
+                    {
+                      "a": "{{get(5.body.values; \"1.5\")}}",
+                      "b": "{{get(5.body.values; \"1.32\")}}",
+                      "o": "text:equal"
+                    },
+                    {
+                      "a": "{{get(29.body.values; \"1.1\")}}",
+                      "b": "{{get(5.body.values; \"1.25\")}}",
+                      "o": "text:equal"
+                    }
+                  ]
+                ]
+              },
+              "mapper": {
+                "to": [
+                  "portfolio-demo@example.invalid"
+                ],
+                "content": "{{get(5.body.values; \"1.30\")}}",
+                "subject": "{{get(5.body.values; \"1.29\")}}",
+                "bodyType": "rawHtml"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 2700,
+                  "y": 1500,
+                  "name": "Send CLOSE to demo inbox"
+                }
+              }
+            },
+            {
+              "id": 92,
+              "module": "json:TransformToJSON",
+              "version": 1,
+              "mapper": {
+                "object": {
+                  "data": [
+                    {
+                      "range": "Shipments!S{{4.__ROW_NUMBER__}}",
+                      "values": [
+                        [
+                          "{{4.`26`}}"
+                        ]
+                      ]
+                    },
+                    {
+                      "range": "Shipments!T{{4.__ROW_NUMBER__}}:W{{4.__ROW_NUMBER__}}",
+                      "values": [
+                        [
+                          "Ready",
+                          "{{4.`26`}}",
+                          "{{formatDate(now; \"YYYY-MM-DDTHH:mm:ssZ\"; \"UTC\")}}",
+                          "{{91.id}}"
+                        ]
+                      ]
+                    },
+                    {
+                      "range": "Shipments!K{{4.__ROW_NUMBER__}}",
+                      "values": [
+                        [
+                          "Closed"
+                        ]
+                      ]
+                    }
+                  ],
+                  "valueInputOption": "RAW"
+                }
+              },
+              "metadata": {
+                "designer": {
+                  "x": 3000,
+                  "y": 1500,
+                  "name": "Prepare success update"
+                }
+              }
+            },
+            {
+              "id": 93,
+              "module": "google-sheets:makeAPICall",
+              "version": 2,
+              "parameters": {},
+              "mapper": {
+                "url": "",
+                "body": "{{92.json}}",
+                "method": "POST"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 3300,
+                  "y": 1500,
+                  "name": "Commit sent message"
+                }
+              }
+            },
+            {
+              "id": 94,
+              "module": "json:TransformToJSON",
+              "version": 1,
+              "mapper": {
+                "object": {
+                  "values": [
+                    [
+                      "{{formatDate(now; \"YYYY-MM-DDTHH:mm:ssZ\"; \"UTC\")}}",
+                      "{{4.`0`}}",
+                      "{{4.`2`}}",
+                      "CLOSE",
+                      "{{4.`26`}}",
+                      "{{91.id}}",
+                      "portfolio-demo@example.invalid",
+                      "Fictional demo notice delivered"
+                    ]
+                  ]
+                }
+              },
+              "metadata": {
+                "designer": {
+                  "x": 3600,
+                  "y": 1500,
+                  "name": "Prepare audit row"
+                }
+              }
+            },
+            {
+              "id": 95,
+              "module": "google-sheets:makeAPICall",
+              "version": 2,
+              "parameters": {},
+              "mapper": {
+                "url": "",
+                "body": "{{94.json}}",
+                "method": "POST"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 3900,
+                  "y": 1500,
+                  "name": "Append action log"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "instant": false,
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 1,
+      "autoCommit": true,
+      "sequential": true,
+      "slots": null,
+      "dlq": false
+    },
+    "designer": {
+      "orphans": []
+    },
+    "zone": "eu1.make.com"
+  }
+}

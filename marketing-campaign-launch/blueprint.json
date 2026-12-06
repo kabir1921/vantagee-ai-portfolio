@@ -1,0 +1,817 @@
+{
+  "name": "Marketing Campaign Launch Control | Portfolio template",
+  "flow": [
+    {
+      "id": 1,
+      "module": "util:SetVariable2",
+      "version": 1,
+      "mapper": {
+        "name": "cycle_time",
+        "value": "{{now}}"
+      },
+      "metadata": {
+        "designer": {
+          "x": 0,
+          "y": 450,
+          "name": "Start campaign launch control"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "module": "google-sheets:makeAPICall",
+      "version": 2,
+      "parameters": {},
+      "mapper": {
+        "url": "",
+        "method": "GET"
+      },
+      "metadata": {
+        "designer": {
+          "x": 300,
+          "y": 450,
+          "name": "Read master pause control"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "module": "google-sheets:filterRows",
+      "version": 2,
+      "parameters": {},
+      "filter": {
+        "name": "Master control ON",
+        "conditions": [
+          [
+            {
+              "a": "{{get(2.body.values; \"1.1\")}}",
+              "b": "ON",
+              "o": "text:equal"
+            }
+          ]
+        ]
+      },
+      "mapper": {
+        "from": "drive",
+        "limit": 100,
+        "filter": [
+          [
+            {
+              "a": "AB",
+              "b": "READY",
+              "o": "text:equal"
+            }
+          ]
+        ],
+        "sheetId": "Campaigns",
+        "spreadsheetId": "REPLACE_WITH_TEST_RESOURCE_ID",
+        "tableFirstRow": "A1:CZ1",
+        "includesHeaders": true,
+        "valueRenderOption": "UNFORMATTED_VALUE",
+        "dateTimeRenderOption": "FORMATTED_STRING"
+      },
+      "metadata": {
+        "designer": {
+          "x": 600,
+          "y": 450,
+          "name": "Find eligible campaign actions"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "module": "google-sheets:makeAPICall",
+      "version": 2,
+      "parameters": {},
+      "filter": {
+        "name": "Matched learner row exists",
+        "conditions": [
+          [
+            {
+              "a": "{{4.__ROW_NUMBER__}}",
+              "o": "exist"
+            }
+          ]
+        ]
+      },
+      "mapper": {
+        "url": "",
+        "method": "GET"
+      },
+      "metadata": {
+        "designer": {
+          "x": 920,
+          "y": 450,
+          "name": "Recheck live plan and approval"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "module": "json:TransformToJSON",
+      "version": 1,
+      "filter": {
+        "name": "Current campaign unchanged and still eligible",
+        "conditions": [
+          [
+            {
+              "a": "{{get(5.body.values; \"1.28\")}}",
+              "b": "READY",
+              "o": "text:equal"
+            },
+            {
+              "a": "{{get(5.body.values; \"1.1\")}}",
+              "b": "{{4.`0`}}",
+              "o": "text:equal"
+            },
+            {
+              "a": "{{get(5.body.values; \"1.8\")}}",
+              "b": "{{4.`7`}}",
+              "o": "text:equal"
+            },
+            {
+              "a": "{{get(5.body.values; \"1.9\")}}",
+              "b": "{{4.`8`}}",
+              "o": "text:equal"
+            },
+            {
+              "a": "{{get(5.body.values; \"1.10\")}}",
+              "b": "{{4.`9`}}",
+              "o": "text:equal"
+            },
+            {
+              "a": "{{get(5.body.values; \"1.11\")}}",
+              "b": "{{4.`10`}}",
+              "o": "text:equal"
+            },
+            {
+              "a": "{{get(5.body.values; \"1.12\")}}",
+              "b": "{{4.`11`}}",
+              "o": "text:equal"
+            },
+            {
+              "a": "{{get(5.body.values; \"1.13\")}}",
+              "b": "{{4.`12`}}",
+              "o": "text:equal"
+            },
+            {
+              "a": "{{get(5.body.values; \"1.25\")}}",
+              "b": "{{4.`24`}}",
+              "o": "text:equal"
+            },
+            {
+              "a": "{{get(5.body.values; \"1.27\")}}",
+              "b": "{{4.`26`}}",
+              "o": "text:equal"
+            }
+          ]
+        ]
+      },
+      "mapper": {
+        "object": {
+          "data": [
+            {
+              "range": "Campaigns!T{{4.__ROW_NUMBER__}}:U{{4.__ROW_NUMBER__}}",
+              "values": [
+                [
+                  "Pending",
+                  "{{4.`26`}}"
+                ]
+              ]
+            }
+          ],
+          "valueInputOption": "RAW"
+        }
+      },
+      "metadata": {
+        "designer": {
+          "x": 1260,
+          "y": 450,
+          "name": "Reserve exact campaign action"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "module": "google-sheets:makeAPICall",
+      "version": 2,
+      "parameters": {},
+      "mapper": {
+        "url": "",
+        "body": "{{6.json}}",
+        "method": "POST"
+      },
+      "metadata": {
+        "designer": {
+          "x": 1600,
+          "y": 450,
+          "name": "Save reservation · prevent blind retry"
+        }
+      }
+    },
+    {
+      "id": 8,
+      "module": "builtin:BasicRouter",
+      "version": 1,
+      "mapper": null,
+      "metadata": {
+        "designer": {
+          "x": 1920,
+          "y": 450,
+          "name": "Blockers · approval · handoff · exceptions"
+        }
+      },
+      "routes": [
+        {
+          "flow": [
+            {
+              "id": 9,
+              "module": "google-email:sendAnEmail",
+              "version": 4,
+              "parameters": {},
+              "filter": {
+                "name": "Missing readiness or rejected plan",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{4.`25`}}",
+                      "b": "BLOCKED",
+                      "o": "text:equal"
+                    }
+                  ]
+                ]
+              },
+              "mapper": {
+                "to": [
+                  "portfolio-demo@example.invalid"
+                ],
+                "content": "{{4.`29`}}",
+                "subject": "{{4.`28`}}",
+                "bodyType": "rawHtml"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 2220,
+                  "y": 0,
+                  "name": "Missing readiness or rejected plan"
+                }
+              }
+            },
+            {
+              "id": 13,
+              "module": "json:TransformToJSON",
+              "version": 1,
+              "mapper": {
+                "object": {
+                  "data": [
+                    {
+                      "range": "Campaigns!O{{4.__ROW_NUMBER__}}",
+                      "values": [
+                        [
+                          "{{4.`26`}}"
+                        ]
+                      ]
+                    },
+                    {
+                      "range": "Campaigns!T{{4.__ROW_NUMBER__}}:W{{4.__ROW_NUMBER__}}",
+                      "values": [
+                        [
+                          "Ready",
+                          "{{4.`26`}}",
+                          "{{formatDate(now; \"YYYY-MM-DDTHH:mm:ssZ\"; \"UTC\")}}",
+                          "{{9.id}}"
+                        ]
+                      ]
+                    }
+                  ],
+                  "valueInputOption": "RAW"
+                }
+              },
+              "metadata": {
+                "designer": {
+                  "x": 2580,
+                  "y": 0,
+                  "name": "Record delivered key and asset state"
+                }
+              }
+            },
+            {
+              "id": 17,
+              "module": "google-sheets:makeAPICall",
+              "version": 2,
+              "parameters": {},
+              "mapper": {
+                "url": "",
+                "body": "{{13.json}}",
+                "method": "POST"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 2900,
+                  "y": 0,
+                  "name": "Commit delivery checkpoint"
+                }
+              }
+            },
+            {
+              "id": 21,
+              "module": "json:TransformToJSON",
+              "version": 1,
+              "mapper": {
+                "object": {
+                  "values": [
+                    [
+                      "{{formatDate(now; \"YYYY-MM-DDTHH:mm:ssZ\"; \"UTC\")}}",
+                      "{{4.`0`}}",
+                      "{{4.`2`}}",
+                      "{{4.`25`}}",
+                      "{{4.`26`}}",
+                      "{{9.id}}",
+                      "portfolio-demo@example.invalid",
+                      "Fictional marketing campaign preview delivered"
+                    ]
+                  ]
+                }
+              },
+              "metadata": {
+                "designer": {
+                  "x": 3200,
+                  "y": 0,
+                  "name": "Prepare delivery audit"
+                }
+              }
+            },
+            {
+              "id": 25,
+              "module": "google-sheets:makeAPICall",
+              "version": 2,
+              "parameters": {},
+              "mapper": {
+                "url": "",
+                "body": "{{21.json}}",
+                "method": "POST"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 3500,
+                  "y": 0,
+                  "name": "Append audit trail"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 10,
+              "module": "google-email:sendAnEmail",
+              "version": 4,
+              "parameters": {},
+              "filter": {
+                "name": "Approval requests & overdue escalation",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{4.`25`}}",
+                      "b": "APPROVAL",
+                      "o": "text:equal"
+                    }
+                  ],
+                  [
+                    {
+                      "a": "{{4.`25`}}",
+                      "b": "OVERDUE",
+                      "o": "text:equal"
+                    }
+                  ]
+                ]
+              },
+              "mapper": {
+                "to": [
+                  "portfolio-demo@example.invalid"
+                ],
+                "content": "{{4.`29`}}",
+                "subject": "{{4.`28`}}",
+                "bodyType": "rawHtml"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 2220,
+                  "y": 300,
+                  "name": "Approval requests & overdue escalation"
+                }
+              }
+            },
+            {
+              "id": 14,
+              "module": "json:TransformToJSON",
+              "version": 1,
+              "mapper": {
+                "object": {
+                  "data": [
+                    {
+                      "range": "Campaigns!{{if(4.`25` = \"APPROVAL\"; \"P\"; \"Q\")}}{{4.__ROW_NUMBER__}}",
+                      "values": [
+                        [
+                          "{{4.`26`}}"
+                        ]
+                      ]
+                    },
+                    {
+                      "range": "Campaigns!T{{4.__ROW_NUMBER__}}:W{{4.__ROW_NUMBER__}}",
+                      "values": [
+                        [
+                          "Ready",
+                          "{{4.`26`}}",
+                          "{{formatDate(now; \"YYYY-MM-DDTHH:mm:ssZ\"; \"UTC\")}}",
+                          "{{10.id}}"
+                        ]
+                      ]
+                    }
+                  ],
+                  "valueInputOption": "RAW"
+                }
+              },
+              "metadata": {
+                "designer": {
+                  "x": 2580,
+                  "y": 300,
+                  "name": "Record delivered key and asset state"
+                }
+              }
+            },
+            {
+              "id": 18,
+              "module": "google-sheets:makeAPICall",
+              "version": 2,
+              "parameters": {},
+              "mapper": {
+                "url": "",
+                "body": "{{14.json}}",
+                "method": "POST"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 2900,
+                  "y": 300,
+                  "name": "Commit delivery checkpoint"
+                }
+              }
+            },
+            {
+              "id": 22,
+              "module": "json:TransformToJSON",
+              "version": 1,
+              "mapper": {
+                "object": {
+                  "values": [
+                    [
+                      "{{formatDate(now; \"YYYY-MM-DDTHH:mm:ssZ\"; \"UTC\")}}",
+                      "{{4.`0`}}",
+                      "{{4.`2`}}",
+                      "{{4.`25`}}",
+                      "{{4.`26`}}",
+                      "{{10.id}}",
+                      "portfolio-demo@example.invalid",
+                      "Fictional marketing campaign preview delivered"
+                    ]
+                  ]
+                }
+              },
+              "metadata": {
+                "designer": {
+                  "x": 3200,
+                  "y": 300,
+                  "name": "Prepare delivery audit"
+                }
+              }
+            },
+            {
+              "id": 26,
+              "module": "google-sheets:makeAPICall",
+              "version": 2,
+              "parameters": {},
+              "mapper": {
+                "url": "",
+                "body": "{{22.json}}",
+                "method": "POST"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 3500,
+                  "y": 300,
+                  "name": "Append audit trail"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 11,
+              "module": "google-email:sendAnEmail",
+              "version": 4,
+              "parameters": {},
+              "filter": {
+                "name": "Approved campaign handoff preview",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{4.`25`}}",
+                      "b": "HANDOFF",
+                      "o": "text:equal"
+                    }
+                  ]
+                ]
+              },
+              "mapper": {
+                "to": [
+                  "portfolio-demo@example.invalid"
+                ],
+                "content": "{{4.`29`}}",
+                "subject": "{{4.`28`}}",
+                "bodyType": "rawHtml"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 2220,
+                  "y": 600,
+                  "name": "Approved campaign handoff preview"
+                }
+              }
+            },
+            {
+              "id": 15,
+              "module": "json:TransformToJSON",
+              "version": 1,
+              "mapper": {
+                "object": {
+                  "data": [
+                    {
+                      "range": "Campaigns!R{{4.__ROW_NUMBER__}}",
+                      "values": [
+                        [
+                          "{{4.`26`}}"
+                        ]
+                      ]
+                    },
+                    {
+                      "range": "Campaigns!T{{4.__ROW_NUMBER__}}:W{{4.__ROW_NUMBER__}}",
+                      "values": [
+                        [
+                          "Ready",
+                          "{{4.`26`}}",
+                          "{{formatDate(now; \"YYYY-MM-DDTHH:mm:ssZ\"; \"UTC\")}}",
+                          "{{11.id}}"
+                        ]
+                      ]
+                    },
+                    {
+                      "range": "Campaigns!K{{4.__ROW_NUMBER__}}",
+                      "values": [
+                        [
+                          "Handed off"
+                        ]
+                      ]
+                    }
+                  ],
+                  "valueInputOption": "RAW"
+                }
+              },
+              "metadata": {
+                "designer": {
+                  "x": 2580,
+                  "y": 600,
+                  "name": "Record delivered key and asset state"
+                }
+              }
+            },
+            {
+              "id": 19,
+              "module": "google-sheets:makeAPICall",
+              "version": 2,
+              "parameters": {},
+              "mapper": {
+                "url": "",
+                "body": "{{15.json}}",
+                "method": "POST"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 2900,
+                  "y": 600,
+                  "name": "Commit delivery checkpoint"
+                }
+              }
+            },
+            {
+              "id": 23,
+              "module": "json:TransformToJSON",
+              "version": 1,
+              "mapper": {
+                "object": {
+                  "values": [
+                    [
+                      "{{formatDate(now; \"YYYY-MM-DDTHH:mm:ssZ\"; \"UTC\")}}",
+                      "{{4.`0`}}",
+                      "{{4.`2`}}",
+                      "{{4.`25`}}",
+                      "{{4.`26`}}",
+                      "{{11.id}}",
+                      "portfolio-demo@example.invalid",
+                      "Fictional marketing campaign preview delivered"
+                    ]
+                  ]
+                }
+              },
+              "metadata": {
+                "designer": {
+                  "x": 3200,
+                  "y": 600,
+                  "name": "Prepare delivery audit"
+                }
+              }
+            },
+            {
+              "id": 27,
+              "module": "google-sheets:makeAPICall",
+              "version": 2,
+              "parameters": {},
+              "mapper": {
+                "url": "",
+                "body": "{{23.json}}",
+                "method": "POST"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 3500,
+                  "y": 600,
+                  "name": "Append audit trail"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 12,
+              "module": "google-email:sendAnEmail",
+              "version": 4,
+              "parameters": {},
+              "filter": {
+                "name": "Campaign data and stale-approval exceptions",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{4.`25`}}",
+                      "b": "REVIEW",
+                      "o": "text:equal"
+                    }
+                  ]
+                ]
+              },
+              "mapper": {
+                "to": [
+                  "portfolio-demo@example.invalid"
+                ],
+                "content": "{{4.`29`}}",
+                "subject": "{{4.`28`}}",
+                "bodyType": "rawHtml"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 2220,
+                  "y": 900,
+                  "name": "Campaign data and stale-approval exceptions"
+                }
+              }
+            },
+            {
+              "id": 16,
+              "module": "json:TransformToJSON",
+              "version": 1,
+              "mapper": {
+                "object": {
+                  "data": [
+                    {
+                      "range": "Campaigns!S{{4.__ROW_NUMBER__}}",
+                      "values": [
+                        [
+                          "{{4.`26`}}"
+                        ]
+                      ]
+                    },
+                    {
+                      "range": "Campaigns!T{{4.__ROW_NUMBER__}}:W{{4.__ROW_NUMBER__}}",
+                      "values": [
+                        [
+                          "Ready",
+                          "{{4.`26`}}",
+                          "{{formatDate(now; \"YYYY-MM-DDTHH:mm:ssZ\"; \"UTC\")}}",
+                          "{{12.id}}"
+                        ]
+                      ]
+                    }
+                  ],
+                  "valueInputOption": "RAW"
+                }
+              },
+              "metadata": {
+                "designer": {
+                  "x": 2580,
+                  "y": 900,
+                  "name": "Record delivered key and asset state"
+                }
+              }
+            },
+            {
+              "id": 20,
+              "module": "google-sheets:makeAPICall",
+              "version": 2,
+              "parameters": {},
+              "mapper": {
+                "url": "",
+                "body": "{{16.json}}",
+                "method": "POST"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 2900,
+                  "y": 900,
+                  "name": "Commit delivery checkpoint"
+                }
+              }
+            },
+            {
+              "id": 24,
+              "module": "json:TransformToJSON",
+              "version": 1,
+              "mapper": {
+                "object": {
+                  "values": [
+                    [
+                      "{{formatDate(now; \"YYYY-MM-DDTHH:mm:ssZ\"; \"UTC\")}}",
+                      "{{4.`0`}}",
+                      "{{4.`2`}}",
+                      "{{4.`25`}}",
+                      "{{4.`26`}}",
+                      "{{12.id}}",
+                      "portfolio-demo@example.invalid",
+                      "Fictional marketing campaign preview delivered"
+                    ]
+                  ]
+                }
+              },
+              "metadata": {
+                "designer": {
+                  "x": 3200,
+                  "y": 900,
+                  "name": "Prepare delivery audit"
+                }
+              }
+            },
+            {
+              "id": 28,
+              "module": "google-sheets:makeAPICall",
+              "version": 2,
+              "parameters": {},
+              "mapper": {
+                "url": "",
+                "body": "{{24.json}}",
+                "method": "POST"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 3500,
+                  "y": 900,
+                  "name": "Append audit trail"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "instant": false,
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "sequential": true,
+      "slots": null,
+      "confidential": false,
+      "dataloss": false,
+      "dlq": false
+    },
+    "designer": {
+      "orphans": []
+    },
+    "zone": "eu1.make.com"
+  }
+}
